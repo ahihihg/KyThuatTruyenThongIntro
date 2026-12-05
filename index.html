@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IT4593 — Ôn Thi Cuối Kì Nhập Môn Kỹ Thuật Truyền Thông</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="btn-sidebar-toggle" class="icon-btn mobile-only" title="Mở/Đóng mục lục" aria-label="Menu">☰</button>
+      <div class="brand" id="brand-home" role="button" tabindex="0">
+        <span class="brand-badge">IT4593</span>
+        <div class="brand-text">
+          <div class="brand-title">Nhập môn Kỹ thuật truyền thông</div>
+          <div class="brand-sub">Tổng hợp 12 chương • 13 tài liệu PDF • 2021–2025</div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="topnav" aria-label="Điều hướng chính">
+      <button class="nav-tab active" data-view="dashboard">Tổng quan</button>
+      <button class="nav-tab" data-view="chapters">Lý thuyết &amp; Bài tập</button>
+      <button class="nav-tab" data-view="mcq">Trắc nghiệm</button>
+      <button class="nav-tab" data-view="mock">Thi thử</button>
+      <button class="nav-tab" data-view="essays">Tự luận &amp; Đề thi</button>
+      <button class="nav-tab" data-view="formulas">Công thức &amp; Máy tính</button>
+    </nav>
+
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <input id="global-search-input" type="search" placeholder="Tìm công thức, khái niệm, câu hỏi..." autocomplete="off" />
+        <div id="global-search-results" class="search-dropdown hidden"></div>
+      </div>
+      <button id="btn-formula-drawer" class="pill-btn" title="Mở nhanh bảng công thức">∑ Công thức</button>
+      <button id="btn-theme-toggle" class="icon-btn" title="Chuyển chế độ Sáng/Tối" aria-label="Theme">🌙</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar">
+      <div id="sidebar-content"></div>
+    </aside>
+
+    <main id="main-content" class="main-content">
+      <div id="view-root"></div>
+    </main>
+  </div>
+
+  <!-- Quick Formula Drawer -->
+  <aside id="formula-drawer" class="formula-drawer hidden" aria-label="Bảng công thức nhanh">
+    <div class="drawer-header">
+      <h3>∑ Tra cứu công thức nhanh</h3>
+      <button id="btn-close-drawer" class="icon-btn" aria-label="Đóng">✕</button>
+    </div>
+    <div id="formula-drawer-body" class="drawer-body"></div>
+  </aside>
+  <div id="drawer-backdrop" class="backdrop hidden"></div>
+
+  <!-- KaTeX -->
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <!-- Data Registry & Content (loaded synchronously as globals for file:// compatibility) -->
+  <script src="data/init.js"></script>
+  <script src="data/theory_ch1_4.js"></script>
+  <script src="data/theory_ch5_8.js"></script>
+  <script src="data/theory_ch9_12.js"></script>
+  <script src="data/formulas.js"></script>
+  <script src="data/mcq_textbook_quiz.js"></script>
+  <script src="data/mcq_quiz_ontap.js"></script>
+  <script src="data/mcq_exams.js"></script>
+  <script src="data/essays_textbook.js"></script>
+  <script src="data/essays_worked_exams.js"></script>
+
+  <!-- Application Scripts -->
+  <script src="js/math.js"></script>
+  <script src="js/visualizers.js"></script>
+  <script src="js/calculators.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
