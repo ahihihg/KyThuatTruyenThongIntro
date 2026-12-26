@@ -30,6 +30,7 @@
             { left: '$', right: '$', display: false },
             { left: '\\(', right: '\\)', display: false }
           ],
+          ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'svg', 'option'],
           throwOnError: false,
           strict: false
         });

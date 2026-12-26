@@ -7,7 +7,7 @@
   var VIZ = window.KTTT_VIZ;
   var CALC = window.KTTT_CALC;
 
-  var STORAGE_KEY = 'kttt_it4593_state_v1';
+  var STORAGE_KEY = 'kttt_it4593_state_v2';
   var defaultState = {
     view: 'dashboard',
     activeChapter: 1,
@@ -23,6 +23,7 @@
 
   function loadState() {
     try {
+      localStorage.removeItem('kttt_it4593_state_v1');
       var raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return JSON.parse(JSON.stringify(defaultState));
       var parsed = JSON.parse(raw);
@@ -40,6 +41,23 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) { /* ignore storage quota errors */ }
+  }
+
+  function resetAllProgress() {
+    if (!window.confirm('Bạn có chắc muốn xóa toàn bộ tiến độ ôn tập (mục lý thuyết đã đọc, đáp án trắc nghiệm, câu đã lưu, tự luận đã thành thạo, lịch sử thi thử) để làm lại từ đầu không?')) {
+      return;
+    }
+    stopMockTimer();
+    activeMock = null;
+    var curTheme = state.theme;
+    state = JSON.parse(JSON.stringify(defaultState));
+    state.theme = curTheme;
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (e) { /* ignore storage errors */ }
+    saveState();
+    renderAll();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function escHtml(str) {
@@ -139,6 +157,7 @@
       '  <div class="progress-bar" style="margin-bottom:10px"><div class="progress-fill" style="width:' + Math.round((mcqRight / Math.max(1, DATA.mcqs.length)) * 100) + '%"></div></div>' +
       '  <div style="font-size:12.5px;margin-bottom:6px">Tự luận đã luyện: <strong>' + esDone + '/' + DATA.essays.length + '</strong></div>' +
       '  <div class="progress-bar"><div class="progress-fill" style="width:' + Math.round((esDone / Math.max(1, DATA.essays.length)) * 100) + '%"></div></div>' +
+      '  <button class="btn btn-sm" id="side-reset-progress" style="width:100%;margin-top:10px;color:var(--danger);border-color:var(--danger)">🔄 Reset tiến độ ôn tập</button>' +
       '</div>' +
       '<div class="side-section-title">Chuyển nhanh</div>' +
       '<div class="side-item" data-jump="chapters">📖 Lý thuyết 12 Chương</div>' +
@@ -152,6 +171,8 @@
         navigate(el.getAttribute('data-jump'));
       });
     });
+    var sideResetBtn = document.getElementById('side-reset-progress');
+    if (sideResetBtn) sideResetBtn.addEventListener('click', resetAllProgress);
   }
 
   /* -------------------------------------------------------
@@ -194,6 +215,7 @@
       '    <button class="btn" id="dash-go-mcq">Luyện ' + DATA.mcqs.length + ' câu Trắc nghiệm</button>' +
       '    <button class="btn" id="dash-go-mock">Làm đề Thi thử</button>' +
       '    <button class="btn" id="dash-go-essays">Ôn ' + DATA.essays.length + ' bài Tự luận</button>' +
+      '    <button class="btn" id="dash-reset-progress" style="color:var(--danger);border-color:var(--danger)">🔄 Làm lại từ đầu (Reset)</button>' +
       '  </div>' +
       '</div>' +
 
@@ -218,6 +240,7 @@
     document.getElementById('dash-go-mcq').addEventListener('click', function () { navigate('mcq'); });
     document.getElementById('dash-go-mock').addEventListener('click', function () { navigate('mock'); });
     document.getElementById('dash-go-essays').addEventListener('click', function () { navigate('essays'); });
+    document.getElementById('dash-reset-progress').addEventListener('click', resetAllProgress);
     root.querySelectorAll('[data-open-ch]').forEach(function (el) {
       el.addEventListener('click', function () {
         navigate('chapters', { chapter: parseInt(el.getAttribute('data-open-ch'), 10) });
@@ -228,6 +251,33 @@
   /* -------------------------------------------------------
      Reusable MCQ Card Renderer & Binder
      ------------------------------------------------------- */
+  function buildFeedbackInner(m, statusHeaderHtml, isOk) {
+    var statusCls = isOk === true ? 'ok' : (isOk === false ? 'bad' : '');
+    var jumpBtn = m.sectionId
+      ? '<button type="button" class="fb-jump-btn" data-jump-ch="' + m.chapter + '" data-jump-sec="' + escHtml(m.sectionId) + '">📖 Xem lý thuyết Mục ' + escHtml(m.sectionId) + '</button>'
+      : '';
+    var hasStructured = m.basis || m.method || m.why;
+    var bodyHtml = '';
+    if (hasStructured) {
+      bodyHtml =
+        '<div class="fb-grid">' +
+        (m.basis ? '<div class="fb-block fb-basis"><span class="fb-block-title">📚 Căn cứ lý thuyết</span>' + m.basis + '</div>' : '') +
+        (m.method ? '<div class="fb-block fb-method"><span class="fb-block-title">🧭 Phương pháp làm &amp; Các bước giải</span>' + m.method + '</div>' : '') +
+        (m.why ? '<div class="fb-block fb-why"><span class="fb-block-title">🔍 Tại sao chọn đáp án này &amp; Loại trừ đáp án sai</span>' + m.why + '</div>' : '') +
+        '</div>';
+    } else if (m.explanation) {
+      bodyHtml = '<div style="margin-top:4px">' + m.explanation + '</div>';
+    }
+    return (
+      '<div class="fb-header">' +
+      '  <div class="fb-status ' + statusCls + '">' + statusHeaderHtml + '</div>' +
+      jumpBtn +
+      '</div>' +
+      bodyHtml +
+      (m.pdfErrataNote ? '<div class="callout errata" style="margin-top:10px;margin-bottom:0"><strong>Lưu ý lỗi PDF:</strong> ' + m.pdfErrataNote + '</div>' : '')
+    );
+  }
+
   function buildMcqHtml(m, idxLabel) {
     var saved = state.mcqAnswers[m.id];
     var isBookmarked = !!state.mcqBookmarks[m.id];
@@ -244,8 +294,7 @@
         '  <button class="btn btn-sm btn-primary" data-short-reveal="' + m.id + '">Xem đáp án &amp; giải thích</button>' +
         '</div>' +
         '<div class="mcq-feedback ' + (saved ? '' : 'hidden') + '" id="fb-' + m.id + '">' +
-        '  <div><strong>Đáp án chuẩn:</strong> ' + m.answer + '</div>' +
-        '  <div style="margin-top:4px">' + m.explanation + '</div>' +
+        buildFeedbackInner(m, 'Đáp án chuẩn: ' + m.answer, null) +
         '</div>';
     } else {
       var isMulti = m.type === 'multi';
@@ -266,13 +315,15 @@
         );
       }).join('');
 
+      var savedHeader = saved
+        ? (saved.isCorrect ? '✓ Chính xác!' : '✗ Chưa chính xác — Đáp án đúng: ' + corrArr.map(function (k) { return letters[k]; }).join(', '))
+        : '';
+
       bodyHtml =
         '<div class="mcq-options" id="opts-' + m.id + '">' + optsHtml + '</div>' +
         (isMulti ? '<div style="margin-top:8px"><button class="btn btn-sm btn-primary" data-check-multi="' + m.id + '">Kiểm tra (Chọn nhiều đáp án)</button></div>' : '') +
         '<div class="mcq-feedback ' + (saved ? '' : 'hidden') + '" id="fb-' + m.id + '">' +
-        (saved ? ('<div><strong>' + (saved.isCorrect ? '✓ Chính xác!' : '✗ Chưa chính xác — Đáp án đúng: ' + corrArr.map(function (k) { return letters[k]; }).join(', ')) + '</strong></div>') : '') +
-        '  <div style="margin-top:4px">' + m.explanation + '</div>' +
-        (m.pdfErrataNote ? '<div class="callout errata" style="margin-top:8px;margin-bottom:0"><strong>Lưu ý lỗi PDF:</strong> ' + m.pdfErrataNote + '</div>' : '') +
+        (saved ? buildFeedbackInner(m, savedHeader, !!saved.isCorrect) : '') +
         '</div>';
     }
 
@@ -329,10 +380,7 @@
         var fb = document.getElementById('fb-' + id) || btn.closest('.mcq-card').querySelector('.mcq-feedback');
         if (fb) {
           fb.classList.remove('hidden');
-          fb.innerHTML =
-            '<div><strong>' + (isOk ? '✓ Chính xác!' : '✗ Chưa chính xác — Đáp án đúng: ' + letters[m.correct]) + '</strong></div>' +
-            '<div style="margin-top:4px">' + m.explanation + '</div>' +
-            (m.pdfErrataNote ? '<div class="callout errata" style="margin-top:8px;margin-bottom:0"><strong>Lưu ý lỗi PDF:</strong> ' + m.pdfErrataNote + '</div>' : '');
+          fb.innerHTML = buildFeedbackInner(m, isOk ? '✓ Chính xác!' : '✗ Chưa chính xác — Đáp án đúng: ' + letters[m.correct], isOk);
           MATH.renderMath(fb);
         }
       });
@@ -363,10 +411,7 @@
         var fb = card.querySelector('.mcq-feedback');
         if (fb) {
           fb.classList.remove('hidden');
-          fb.innerHTML =
-            '<div><strong>' + (isOk ? '✓ Chính xác!' : '✗ Chưa chính xác — Đáp án đúng: ' + corr.map(function (k) { return letters[k]; }).join(', ')) + '</strong></div>' +
-            '<div style="margin-top:4px">' + m.explanation + '</div>' +
-            (m.pdfErrataNote ? '<div class="callout errata" style="margin-top:8px;margin-bottom:0"><strong>Lưu ý lỗi PDF:</strong> ' + m.pdfErrataNote + '</div>' : '');
+          fb.innerHTML = buildFeedbackInner(m, isOk ? '✓ Chính xác!' : '✗ Chưa chính xác — Đáp án đúng: ' + corr.map(function (k) { return letters[k]; }).join(', '), isOk);
           MATH.renderMath(fb);
         }
       });
@@ -401,6 +446,27 @@
   function buildEssayHtml(es) {
     var isMastered = !!state.masteredEssays[es.id];
     var typeObj = DATA.meta.problemTypes.find(function (t) { return t.id === es.typeId; });
+    var jumpBtn = es.sectionId
+      ? '<button type="button" class="fb-jump-btn" data-jump-ch="' + es.chapter + '" data-jump-sec="' + escHtml(es.sectionId) + '">📖 Xem lý thuyết Mục ' + escHtml(es.sectionId) + '</button>'
+      : '';
+    var hasStructured = es.approach || es.generalMethod || (es.solutionDiagrams && es.solutionDiagrams.length);
+    var hasFig = !!(es.diagram || (es.solutionDiagrams && es.solutionDiagrams.length));
+    var figBlockHtml = (es.solutionDiagrams && es.solutionDiagrams.length)
+      ? '<div class="es-block es-figures"><span class="es-block-title">🖼️ Hình minh họa &amp; Đồ thị lời giải</span><div class="es-fig-mount" data-es-figs="' + escHtml(es.id) + '"></div></div>'
+      : '';
+    var solInnerHtml = '';
+    if (hasStructured) {
+      solInnerHtml =
+        '<div class="es-sol-grid">' +
+        (es.approach ? '<div class="es-block es-approach"><span class="es-block-title">🧭 Hướng làm &amp; Phân tích đề bài</span>' + es.approach + '</div>' : '') +
+        '<div class="es-block es-steps"><span class="es-block-title">📝 Lời giải chi tiết từng bước</span>' + es.solutionHtml + '</div>' +
+        figBlockHtml +
+        (es.generalMethod ? '<div class="es-block es-general"><span class="es-block-title">📐 Cách giải chung khi gặp dạng bài này</span>' + es.generalMethod + '</div>' : '') +
+        '</div>';
+    } else {
+      solInnerHtml = '<div class="es-block es-steps">' + es.solutionHtml + '</div>';
+    }
+
     return (
       '<div class="card" id="essay-' + es.id + '">' +
       '  <div class="card-header">' +
@@ -409,6 +475,7 @@
       '        <span class="badge badge-primary">' + escHtml(es.source) + '</span>' +
       '        <span class="badge badge-accent">Ch.' + es.chapter + ' (' + es.sectionId + ')</span>' +
       (typeObj ? '<span class="badge badge-purple">' + escHtml(typeObj.name.split(':')[0]) + '</span>' : '') +
+      (hasFig ? '<span class="badge badge-fig">🖼️ Hình minh họa</span>' : '') +
       '      </div>' +
       '      <h3 style="margin:0;font-size:16px">' + es.title + '</h3>' +
       '    </div>' +
@@ -420,10 +487,13 @@
       (es.diagram ? VIZ.renderDiagram(es.diagram) : '') +
       '  <div style="display:flex;flex-wrap:wrap;gap:8px">' +
       (es.hint ? '<button class="btn btn-sm" data-toggle-hint="' + es.id + '">💡 Gợi ý</button>' : '') +
-      '    <button class="btn btn-sm btn-primary" data-toggle-sol="' + es.id + '">📝 Xem lời giải chi tiết</button>' +
+      '    <button class="btn btn-sm btn-primary" data-toggle-sol="' + es.id + '">📝 Xem lời giải &amp; cách giải chung</button>' +
       '  </div>' +
       (es.hint ? '<div class="callout hidden" id="hint-' + es.id + '" style="margin-top:10px"><strong>Gợi ý:</strong> ' + es.hint + '</div>' : '') +
-      '  <div class="callout formula hidden" id="sol-' + es.id + '" style="margin-top:10px"><span class="callout-title">Lời giải chi tiết</span>' + es.solutionHtml + '</div>' +
+      '  <div class="es-sol-panel hidden" id="sol-' + es.id + '">' +
+      '    <div class="es-sol-header"><span class="es-sol-title">Hướng dẫn giải chi tiết &amp; Phương pháp tổng quát</span>' + jumpBtn + '</div>' +
+      solInnerHtml +
+      '  </div>' +
       '</div>'
     );
   }
@@ -438,11 +508,23 @@
     });
     container.querySelectorAll('[data-toggle-sol]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        var box = btn.closest('.card').querySelector('#sol-' + btn.getAttribute('data-toggle-sol'));
+        var esId = btn.getAttribute('data-toggle-sol');
+        var box = btn.closest('.card').querySelector('#sol-' + esId);
         if (box) {
           box.classList.toggle('hidden');
-          btn.textContent = box.classList.contains('hidden') ? '📝 Xem lời giải chi tiết' : '▲ Ẩn lời giải';
-          MATH.renderMath(box);
+          var isOpen = !box.classList.contains('hidden');
+          btn.textContent = isOpen ? '▲ Ẩn lời giải' : '📝 Xem lời giải & cách giải chung';
+          if (isOpen) {
+            var figMount = box.querySelector('[data-es-figs]');
+            if (figMount && !figMount.dataset.rendered) {
+              var esObj = DATA._essayMap ? DATA._essayMap[esId] : DATA.essays.find(function (x) { return x.id === esId; });
+              if (esObj && esObj.solutionDiagrams && esObj.solutionDiagrams.length) {
+                figMount.innerHTML = esObj.solutionDiagrams.map(VIZ.renderDiagram).join('');
+              }
+              figMount.dataset.rendered = '1';
+            }
+            MATH.renderMath(box);
+          }
         }
       });
     });
@@ -556,7 +638,7 @@
       if (f.status === 'bookmarked' && !state.mcqBookmarks[m.id]) return false;
       if (f.q) {
         var kw = f.q.toLowerCase();
-        var hay = (m.prompt + ' ' + (m.options || []).join(' ') + ' ' + m.explanation).toLowerCase();
+        var hay = (m.prompt + ' ' + (m.options || []).join(' ') + ' ' + (m.explanation || '') + ' ' + (m.basis || '') + ' ' + (m.method || '') + ' ' + (m.why || '')).toLowerCase();
         if (hay.indexOf(kw) === -1) return false;
       }
       return true;
@@ -815,7 +897,13 @@
         '  <div class="mcq-prompt">' + m.prompt + '</div>' +
         (m.diagram ? VIZ.renderDiagram(m.diagram) : '') +
         '  <div class="mcq-options">' + opts + '</div>' +
-        (activeMock.submitted ? '<div class="mcq-feedback"><strong>Đáp án đúng: ' + corr.map(function (k) { return letters[k]; }).join(', ') + '</strong><div style="margin-top:4px">' + m.explanation + '</div></div>' : '') +
+        (activeMock.submitted ? '<div class="mcq-feedback">' + buildFeedbackInner(
+          m,
+          (chosen.length === corr.length && chosen.slice().sort().every(function (v, idx) { return v === corr.slice().sort()[idx]; }))
+            ? '✓ Chính xác! — Đáp án: ' + corr.map(function (k) { return letters[k]; }).join(', ')
+            : '✗ Chưa chính xác — Đáp án đúng: ' + corr.map(function (k) { return letters[k]; }).join(', '),
+          chosen.length === corr.length && chosen.slice().sort().every(function (v, idx) { return v === corr.slice().sort()[idx]; })
+        ) + '</div>' : '') +
         '</div>'
       );
     }).join('');
@@ -873,7 +961,8 @@
       if (f.type !== 'all' && e.typeId !== parseInt(f.type, 10)) return false;
       if (f.q) {
         var kw = f.q.toLowerCase();
-        if ((e.title + ' ' + e.prompt + ' ' + e.solutionHtml).toLowerCase().indexOf(kw) === -1) return false;
+        var hay = (e.title + ' ' + e.prompt + ' ' + (e.approach || '') + ' ' + e.solutionHtml + ' ' + (e.generalMethod || '')).toLowerCase();
+        if (hay.indexOf(kw) === -1) return false;
       }
       return true;
     });
@@ -886,7 +975,18 @@
       DATA.meta.problemTypes.forEach(function (tp) {
         var list = filtered.filter(function (e) { return e.typeId === tp.id; });
         if (!list.length) return;
+        var openAttr = String(f.type) === String(tp.id) ? ' open' : '';
         groupedHtml += '<h2 style="margin:22px 0 10px;font-size:18px;color:var(--primary)">' + escHtml(tp.name) + ' (' + list.length + ' bài)</h2>';
+        if (tp.generalMethodHtml) {
+          groupedHtml +=
+            '<details class="type-playbook"' + openAttr + '>' +
+            '  <summary class="type-playbook-summary">' +
+            '    <span>📘 Phương pháp giải chung — ' + escHtml(tp.name.split(':')[0]) + ' (Quy trình chuẩn &amp; các bẫy hay gặp)</span>' +
+            '    <span>Nhấn để mở/thu gọn ▾</span>' +
+            '  </summary>' +
+            '  <div class="type-playbook-body">' + tp.generalMethodHtml + '</div>' +
+            '</details>';
+        }
         groupedHtml += list.map(buildEssayHtml).join('');
       });
     } else {
@@ -899,11 +999,12 @@
     }
     if (!groupedHtml) groupedHtml = '<div class="card">Không có bài tự luận nào khớp bộ lọc.</div>';
 
+    var figTotal = DATA.essays.filter(function (e) { return !!(e.diagram || (e.solutionDiagrams && e.solutionDiagrams.length)); }).length;
     root.innerHTML =
       '<div class="chapter-hero">' +
-      '  <span class="badge badge-primary">Tổng hợp ' + DATA.essays.length + ' bài Tự luận &amp; Đề thi các kì</span>' +
+      '  <span class="badge badge-primary">Tổng hợp ' + DATA.essays.length + ' bài Tự luận &amp; Đề thi các kì • ' + figTotal + ' bài có hình minh họa SVG</span>' +
       '  <h1>Kho Tự luận Có Lời giải Chi tiết (Giáo trình + Ôn tập + Đề thi)</h1>' +
-      '  <p style="margin:0;color:var(--text-muted)">Gồm toàn bộ bài tập tự luận Chương 1–12, 23 bài Ôn tập tự luận, đề Ôn tập và toàn bộ bài tự luận đề GK/CK 2023.1, 2023.2, 2024.1.</p>' +
+      '  <p style="margin:0;color:var(--text-muted)">Gồm toàn bộ bài tập tự luận Chương 1–12, 23 bài Ôn tập tự luận, đề Ôn tập và toàn bộ bài tự luận đề GK/CK 2023.1, 2023.2, 2024.1 — kèm đồ thị dạng sóng, chòm sao, Voronoi, bộ lọc phối hợp, phổ PSD và biểu đồ mắt.</p>' +
       '</div>' +
       '<div class="filter-bar">' +
       '  <select id="f-es-mode">' +
@@ -1038,12 +1139,14 @@
         });
       });
       DATA.essays.forEach(function (es) {
-        if ((es.title + ' ' + es.prompt).toLowerCase().indexOf(q) !== -1) {
+        var hay = (es.title + ' ' + es.prompt + ' ' + (es.approach || '') + ' ' + (es.generalMethod || '')).toLowerCase();
+        if (hay.indexOf(q) !== -1) {
           hits.push({ kind: 'Tự luận (' + es.source + ')', title: es.title, action: function () { state.essayFilter.q = q; navigate('essays'); } });
         }
       });
       DATA.mcqs.forEach(function (m) {
-        if ((m.prompt + ' ' + m.explanation).toLowerCase().indexOf(q) !== -1) {
+        var hay = (m.prompt + ' ' + (m.explanation || '') + ' ' + (m.basis || '') + ' ' + (m.method || '') + ' ' + (m.why || '')).toLowerCase();
+        if (hay.indexOf(q) !== -1) {
           hits.push({ kind: 'Trắc nghiệm Ch.' + m.chapter, title: m.prompt.replace(/<[^>]+>/g, '').slice(0, 90), action: function () { state.mcqFilter.q = q; navigate('mcq'); } });
         }
       });
@@ -1105,6 +1208,15 @@
     });
     document.getElementById('btn-sidebar-toggle').addEventListener('click', function () {
       document.getElementById('sidebar').classList.toggle('collapsed');
+    });
+    document.addEventListener('click', function (e) {
+      var jumpBtn = e.target.closest('[data-jump-sec]');
+      if (!jumpBtn) return;
+      var ch = parseInt(jumpBtn.getAttribute('data-jump-ch'), 10);
+      var sec = jumpBtn.getAttribute('data-jump-sec');
+      if (!isNaN(ch) && sec) {
+        navigate('chapters', { chapter: ch, anchor: sec });
+      }
     });
     initDrawerAndSearch();
     renderAll();
