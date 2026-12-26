@@ -24,7 +24,8 @@
         'CK 2022.1',
         'CK 2023.1',
         'CK 2023.2',
-        'CK 2024.1'
+        'CK 2024.1',
+        'Tự luyện nâng cao (Mới)'
       ],
       problemTypes: [
         {

@@ -649,8 +649,8 @@
         return '<option value="' + escHtml(s) + '" ' + (f.source === s ? 'selected' : '') + '>' + escHtml(s) + '</option>';
       }).join('');
 
-    var chOpts = '<option value="all">Tất cả 11 chương</option>' +
-      DATA.chapters.slice(0, 11).map(function (c) {
+    var chOpts = '<option value="all">Tất cả 12 chương</option>' +
+      DATA.chapters.map(function (c) {
         return '<option value="' + c.id + '" ' + (String(f.chapter) === String(c.id) ? 'selected' : '') + '>Chương ' + c.id + '</option>';
       }).join('');
 
@@ -763,10 +763,11 @@
         '        <option value="35" selected>35 câu chuẩn Cuối kì (45 phút)</option>' +
         '      </select></label>' +
         '      <label>Phạm vi kiến thức: <select id="mock-scope">' +
-        '        <option value="all" selected>Toàn bộ Chương 1–11 (Đề Cuối kì)</option>' +
+        '        <option value="all" selected>Toàn bộ Chương 1–12 (Đề Cuối kì)</option>' +
         '        <option value="gk1">Giữa kì 1 (Chương 1–6)</option>' +
-        '        <option value="gk2">Giữa kì 2 (Chương 7–11)</option>' +
+        '        <option value="gk2">Giữa kì 2 (Chương 7–12)</option>' +
         '        <option value="exams">Chỉ trích từ Đề thi các kì trước</option>' +
+        '        <option value="extra">Bộ 60 câu Tự luyện nâng cao (Ch.1–12)</option>' +
         '      </select></label>' +
         '      <button class="btn btn-primary" id="btn-start-mock">🚀 Bắt đầu làm bài</button>' +
         '    </div>' +
@@ -783,8 +784,9 @@
         var pool = DATA.mcqs.filter(function (m) {
           if (m.type === 'short') return false;
           if (scope === 'gk1') return m.chapter >= 1 && m.chapter <= 6;
-          if (scope === 'gk2') return m.chapter >= 7 && m.chapter <= 11;
+          if (scope === 'gk2') return m.chapter >= 7 && m.chapter <= 12;
           if (scope === 'exams') return (m.sources || []).some(function (s) { return s.indexOf('CK') === 0 || s.indexOf('GK') === 0 || s.indexOf('Chữa đề') === 0; });
+          if (scope === 'extra') return (m.sources || []).indexOf('Tự luyện nâng cao (Mới)') !== -1;
           return true;
         });
         // Fisher-Yates shuffle
